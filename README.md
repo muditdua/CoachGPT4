@@ -1,203 +1,268 @@
-# CoachGPT — AI Personal Trainer & Nutrition Coach
+# CoachGPT4 — AI Personal Trainer & Nutrition Coach
 
-A Gen AI + Cloud Computing course project: a conversational fitness coach
-persona that gives streamed AI workout advice, form tips and motivation,
-generates diet-specific meal plans (vegan / vegetarian / non-vegetarian) for
-both weight loss and weight gain goals, and tracks how much of each day's
-plan the user actually completed.
+CoachGPT4 is a Gen AI + Cloud Computing project that provides personalized fitness and nutrition guidance through a conversational AI coach.
+
+The application can:
+
+* Provide personalized fitness and wellness guidance
+* Stream AI responses in real time
+* Generate diet-specific meal plans
+* Support vegan, vegetarian, and non-vegetarian diets
+* Support weight loss, weight gain, and maintenance goals
+* Track daily plan completion
+* Provide light and dark themes
 
 ## 1. Architecture
 
-```
-┌─────────────────────┐        HTTPS / SSE        ┌──────────────────────────┐
-│   Frontend (SPA)     │  ───────────────────────▶ │   FastAPI backend         │
-│  HTML / CSS / JS     │  ◀─────────────────────── │   (Docker container)      │
-│  dark & light theme  │      streamed tokens       │                          │
-└─────────────────────┘                             │  /api/chat  (streaming)  │
-                                                      │  /api/meal-plan          │
-                                                      │  /api/progress           │
-                                                      │  /api/profile            │
-                                                      └───────────┬──────────────┘
-                                                                  │
-                                                                  ▼
-                                                      ┌──────────────────────────┐
-                                                      │   Anthropic Claude API    │
-                                                      │   (claude-sonnet-4-6)     │
-                                                      └──────────────────────────┘
-```
-
-- **Frontend**: vanilla HTML/CSS/JS (no build step needed) — onboarding flow,
-  chat view with token-by-token streaming, meal planner, and a progress
-  tracker with a circular completion ring. Theme toggle switches CSS custom
-  properties, no page reload.
-- **Backend**: FastAPI. Holds the Anthropic API key server-side only, streams
-  chat replies via Server-Sent Events, requests structured JSON for meal
-  plans, and stores profile/progress data (in-memory by default — swap for
-  DynamoDB/Postgres for real persistence, see §5).
-- **LLM**: Claude, called through the official `anthropic` Python SDK.
-
-## 2. Running for free (no Anthropic billing required)
-
-The backend supports three interchangeable LLM providers via one environment
-variable, `LLM_PROVIDER`, so you can build and demo the whole app at $0 and
-only pay for the Anthropic API if/when you actually want Claude-quality
-responses for a final submission.
-
-| `LLM_PROVIDER` | Cost | Setup |
-|---|---|---|
-| `mock` (default) | Free, forever | Nothing to install — canned but realistic responses, simulated streaming |
-| `ollama` | Free, forever | Install [Ollama](https://ollama.com), run `ollama pull llama3.2` — real generative AI running on your machine |
-| `anthropic` | Paid | Requires an `ANTHROPIC_API_KEY` with billing enabled |
-
-Set it in `backend/.env` (or as a Docker Compose env var, see §3):
-```
-LLM_PROVIDER=mock
+```text
+┌──────────────────────────┐
+│      Frontend            │
+│   HTML / CSS / JavaScript│
+└────────────┬─────────────┘
+             │ HTTP / SSE
+             ▼
+┌──────────────────────────┐
+│      FastAPI Backend     │
+│                          │
+│  /api/chat               │
+│  /api/meal-plan          │
+│  /api/progress           │
+│  /api/profile            │
+└────────────┬─────────────┘
+             │
+             ▼
+┌──────────────────────────┐
+│       Groq API           │
+│   openai/gpt-oss-120b    │
+└──────────────────────────┘
 ```
 
-## 3. Local development
+* **Frontend:** Vanilla HTML, CSS, and JavaScript. No build step is required.
+* **Backend:** FastAPI with Uvicorn.
+* **LLM:** Groq API using the official Groq Python SDK.
+* **Streaming:** Chat responses are streamed from the backend to the frontend using Server-Sent Events (SSE).
+* **Deployment:** Docker container deployed on Render.
+
+The Groq API key is stored only as a backend environment variable and is never exposed in the frontend.
+
+## 2. AI Provider
+
+CoachGPT4 uses Groq as its cloud-based LLM provider.
+
+Current model:
+
+```text
+openai/gpt-oss-120b
+```
+
+The provider is configured using environment variables:
+
+```env
+LLM_PROVIDER=groq
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+The API key should never be committed to GitHub.
+
+## 3. Local Development
 
 ### Backend
-```bash
-cd backend
-python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env        # optional: it defaults to free mock mode, no API key needed
-uvicorn main:app --reload --port 8000
-```
 
-On Windows PowerShell, the equivalent is:
+From the project root:
+
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
 python -m uvicorn main:app --reload --port 8000
 ```
-`LLM_PROVIDER=mock` is the default and uses the app's built-in data, so do
-not add an Anthropic key unless you deliberately want to use Claude.
 
-### Frontend
-The frontend is static — just open `frontend/index.html` in a browser, or
-serve it so `fetch` calls behave consistently:
+Create `backend/.env` with:
+
+```env
+LLM_PROVIDER=groq
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-120b
+OLLAMA_MODEL=llama3.2
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8000
+```
+
+FastAPI serves both the frontend and backend from the same application.
+
+## 4. Docker
+
+The application includes a Dockerfile for containerized deployment.
+
+Build the image:
+
 ```bash
-cd frontend
-python -m http.server 5500
+docker build -t coachgpt4 ./backend
 ```
-Then visit `http://localhost:5500`. The frontend auto-detects `localhost`
-and points requests at `http://localhost:8000`.
 
-## 4. Run with Docker (single container, matches production)
+Run the container:
 
-**Free (mock or Ollama):**
 ```bash
-docker compose up --build          # LLM_PROVIDER defaults to "mock" — $0, no keys
-```
-To use a real local model instead:
-```bash
-ollama pull llama3.2                # once, on your host machine (not in Docker)
-ollama serve                        # if it isn't already running
-LLM_PROVIDER=ollama docker compose up --build
+docker run -p 8000:8000 --env-file ./backend/.env coachgpt4
 ```
 
-**Paid (real Claude):**
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...
-LLM_PROVIDER=anthropic docker compose up --build
+The application will be available at:
+
+```text
+http://localhost:8000
 ```
 
-Visit `http://localhost:8000` — FastAPI serves the frontend as static files
-and the API from the same origin, so there's nothing else to configure.
+## 5. Deployment on Render
 
-## 5. Deploying to AWS
+CoachGPT4 can be deployed as a Docker Web Service on Render.
 
-The simplest path for a course deployment is **AWS App Runner**, since it
-builds directly from a Dockerfile / ECR image and handles HTTPS, scaling, and
-load balancing for you. (Elastic Beanstalk or ECS Fargate are equally valid
-if your course specifically asks for them — the same Docker image works for
-all three.)
+Deployment configuration:
 
-### Option A — AWS App Runner (recommended, simplest)
-1. **Push the image to Amazon ECR**
-   ```bash
-   aws ecr create-repository --repository-name coachgpt
-   aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <account-id>.dkr.ecr.<region>.amazonaws.com
-   docker build -t coachgpt .
-   docker tag coachgpt:latest <account-id>.dkr.ecr.<region>.amazonaws.com/coachgpt:latest
-   docker push <account-id>.dkr.ecr.<region>.amazonaws.com/coachgpt:latest
-   ```
-2. **Create the App Runner service**
-   - Console → App Runner → Create service → "Container registry" → select
-     the ECR image you just pushed.
-   - Port: `8000`.
-   - Add environment variable `ANTHROPIC_API_KEY` (mark as a secret via
-     AWS Secrets Manager if you want it out of plaintext config).
-   - Deploy. App Runner gives you a public HTTPS URL immediately.
+* **Repository:** `Sananda-12/CoachGPT4`
+* **Environment:** Docker
+* **Port:** `8000`
+* **LLM provider:** Groq
 
-### Option B — ECS Fargate (if your course wants a VPC-based deployment)
-1. Push the same image to ECR (steps above).
-2. Create an ECS cluster (Fargate launch type).
-3. Task definition: 1 container, port 8000, env var `ANTHROPIC_API_KEY`
-   sourced from **Secrets Manager** (recommended over plaintext).
-4. Service behind an **Application Load Balancer** (ALB) on port 443 with an
-   ACM certificate, target group forwarding to container port 8000.
-5. Security group: ALB allows 443 inbound from the internet; task allows
-   inbound only from the ALB's security group.
+The following environment variables must be added in Render:
 
-### Option C — EC2 (manual, good for showing "raw cloud" skills in a report)
-```bash
-# on the EC2 instance (Amazon Linux 2023)
-sudo yum install -y docker
-sudo systemctl start docker
-sudo docker build -t coachgpt .
-sudo docker run -d -p 80:8000 -e ANTHROPIC_API_KEY=sk-ant-... coachgpt
+```text
+LLM_PROVIDER=groq
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-120b
+OLLAMA_MODEL=llama3.2
 ```
-Attach an Elastic IP and open port 80 in the instance's security group.
 
-## 6. Making it production-grade (good "future work" section for your report)
+The actual `GROQ_API_KEY` should be entered directly into Render's environment variable settings and must not be uploaded to GitHub.
 
-- Swap the in-memory `PROGRESS_STORE` / `PROFILE_STORE` dicts in `main.py`
-  for **DynamoDB** (serverless, pairs naturally with App Runner/Lambda) or
-  **RDS Postgres** if you want relational queries for analytics.
-- Put the Anthropic API key in **AWS Secrets Manager** instead of a plain
-  environment variable.
-- Add real user auth (Cognito) instead of the current anonymous
-  `session_id` model.
-- Put **CloudFront** in front of App Runner for edge caching of static
-  assets and a custom domain.
-- Add **CloudWatch** alarms on the `/api/health` endpoint for uptime
-  monitoring.
+Render provides the deployed application with a public HTTPS URL.
 
-## 7. Project structure
+## 6. Main Features
 
+### AI Chat
+
+Users can communicate with CoachGPT4 through a conversational interface.
+
+The backend:
+
+1. Receives the user's message.
+2. Adds the user's profile context.
+3. Sends the request to the Groq API.
+4. Streams the generated response back to the frontend using SSE.
+
+### Meal Planner
+
+The meal planner generates a one-day meal plan based on:
+
+* Diet preference
+* Fitness goal
+
+Supported diets:
+
+```text
+Vegan
+Vegetarian
+Non-vegetarian
 ```
-coachgpt/
+
+Supported goals:
+
+```text
+Weight loss
+Weight gain
+Maintain
+```
+
+The generated plan contains meals, calories, protein information, and a daily total.
+
+### Daily Progress
+
+Users can mark parts of their daily plan as completed. The application calculates and displays their progress.
+
+### Theme
+
+The interface supports both:
+
+```text
+Light mode
+Dark mode
+```
+
+## 7. Project Structure
+
+```text
+CoachGPT4/
 ├── backend/
-│   ├── main.py            # FastAPI app: chat streaming, meal plans, progress
+│   ├── main.py
 │   ├── requirements.txt
-│   └── .env.example
-├── frontend/
-│   ├── index.html
-│   ├── style.css           # dark/light theme via CSS custom properties
-│   └── app.js
-├── Dockerfile
-├── docker-compose.yml
-└── README.md
+│   ├── Dockerfile
+│   ├── .env.example
+│   └── static/
+│       ├── index.html
+│       ├── style.css
+│       └── app.js
+├── .gitignore
+├── README.md
+├── compose.yaml
+└── served-app.js
 ```
 
-## 8. Prompt engineering notes (for your report's "Gen AI" section)
+## 8. Security
 
-- **Persona lock**: the system prompt fixes CoachGPT's identity, tone, and
-  safety boundary ("never diagnose, refer to a doctor for injuries") so it
-  can't be steered off-brand mid-conversation.
-- **Context injection**: the user's stored profile (goal, diet, experience,
-  equipment) is appended to the system prompt server-side on every request,
-  so the model doesn't need to be re-told on each turn — this is what makes
-  responses feel personalized rather than generic.
-- **Structured output**: the meal planner prompt forces strict JSON with an
-  explicit schema and "no markdown, no prose" instruction, so the backend
-  can reliably parse it into UI cards instead of freeform text.
-- **Streaming**: `/api/chat` uses the Anthropic SDK's `.stream()` context
-  manager and re-emits each token as a Server-Sent Event, so the frontend
-  can render the reply progressively instead of waiting for the full
-  response.
+The Groq API key is kept server-side.
+
+The project uses:
+
+```text
+.env
+```
+
+for local secrets, while:
+
+```text
+.env.example
+```
+
+contains only example configuration.
+
+`.env` is included in `.gitignore` so that the API key is not committed to GitHub.
+
+## 9. Gen AI Implementation
+
+### Personalized Context
+
+The user's profile information, including goal, diet, experience, and available equipment, is provided to the AI when generating responses.
+
+This allows the coach to provide more relevant recommendations.
+
+### Prompt Engineering
+
+The application uses system instructions to define the CoachGPT persona, response style, personalization requirements, and safety boundaries.
+
+### Structured Meal Plans
+
+Meal-plan generation uses a structured format so that the backend can process the AI response and display the information in the application's meal cards.
+
+### Streaming
+
+The `/api/chat` endpoint uses Server-Sent Events to stream AI-generated content progressively to the frontend.
+
+This allows users to see the response as it is generated instead of waiting for the complete response.
+
+## 10. Future Improvements
+
+Possible future improvements include:
+
+* Persistent database storage
+* User authentication
+* More detailed progress analytics
+* Additional meal-planning options
+* Custom workout generation
+* Production monitoring
+* Custom domain
+* Improved error handling and rate-limit management
