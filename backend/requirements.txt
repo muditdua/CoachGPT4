@@ -1,0 +1,10 @@
+﻿# Required to run CoachGPT in free mock mode (no API key needed).
+fastapi==0.139.2
+uvicorn==0.51.0
+python-dotenv==1.2.2
+requests==2.32.5
+
+# Optional: install separately only when using LLM_PROVIDER=anthropic.
+# anthropic==0.119.0
+
+groq==1.7.0

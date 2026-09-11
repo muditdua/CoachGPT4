@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CoachGPT — Your AI Personal Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ===================== ONBOARDING ===================== -->
+<section id="onboarding" class="screen">
+  <div class="onboard-card">
+    <div class="brand">
+      <span class="brand-mark">CG</span>
+      <span class="brand-name">CoachGPT</span>
+    </div>
+    <h1>Set up your coach</h1>
+    <p class="sub">A few quick answers so every plan is built for you, not a generic average.</p>
+
+    <form id="profile-form">
+      <div class="field-group">
+        <label>Primary goal</label>
+        <div class="pill-select" data-name="goal">
+          <button type="button" class="pill" data-value="weight_loss">Weight loss</button>
+          <button type="button" class="pill" data-value="weight_gain">Weight gain</button>
+          <button type="button" class="pill" data-value="maintenance">Maintain</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Diet preference</label>
+        <div class="pill-select" data-name="diet">
+          <button type="button" class="pill" data-value="vegan">Vegan</button>
+          <button type="button" class="pill" data-value="vegetarian">Vegetarian</button>
+          <button type="button" class="pill" data-value="non_vegetarian">Non-vegetarian</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Experience level</label>
+        <div class="pill-select" data-name="experience">
+          <button type="button" class="pill" data-value="beginner">Beginner</button>
+          <button type="button" class="pill" data-value="intermediate">Intermediate</button>
+          <button type="button" class="pill" data-value="advanced">Advanced</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Equipment access</label>
+        <div class="pill-select" data-name="equipment">
+          <button type="button" class="pill" data-value="none">None</button>
+          <button type="button" class="pill" data-value="home_basic">Home basics</button>
+          <button type="button" class="pill" data-value="full_gym">Full gym</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="calorie-target">Daily calorie target (optional)</label>
+        <input type="number" id="calorie-target" placeholder="e.g. 2200" min="1000" max="5000" />
+      </div>
+
+      <button type="submit" class="btn-primary btn-block">Start coaching →</button>
+    </form>
+  </div>
+</section>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="app" class="app hidden">
+
+  <!-- Sidebar / nav -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark">CG</span>
+      <span class="brand-name">CoachGPT</span>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="chat">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 4h16v12H7l-3 3V4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        Coach chat
+      </button>
+      <button class="nav-item" data-view="meals">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M6 3v8a2 2 0 002 2h0M6 3v18M6 3H4M10 3v6M18 3c-2 1-3 3-3 6s1 4 3 5v7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Meal planner
+      </button>
+      <button class="nav-item" data-view="progress">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 20V10M12 20V4M20 20v-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Daily progress
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="profile-chip" id="profile-summary"></div>
+      <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.2M12 19.8V22M4.2 4.2l1.55 1.55M18.25 18.25l1.55 1.55M2 12h2.2M19.8 12H22M4.2 19.8l1.55-1.55M18.25 5.75l1.55-1.55" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none"><path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===== Chat view ===== -->
+  <main class="view active" id="view-chat">
+    <header class="view-header">
+      <div>
+        <h2>Coach chat</h2>
+        <p class="muted">Workout plans, form checks, motivation — ask anything.</p>
+      </div>
+      <span class="status-dot" id="conn-status" title="Connection status"></span>
+    </header>
+
+    <div class="chat-window" id="chat-window">
+      <div class="msg msg-assistant">
+        <div class="avatar">CG</div>
+        <div class="bubble" id="welcome-bubble">Loading your coach…</div>
+      </div>
+    </div>
+
+    <form id="chat-form" class="chat-input-bar">
+      <input type="text" id="chat-input" placeholder="Ask for a workout, meal prep, form tips, or a pep talk…" autocomplete="off" />
+      <button type="submit" class="btn-primary" id="chat-send">Send</button>
+    </form>
+  </main>
+
+  <!-- ===== Meal planner view ===== -->
+  <main class="view" id="view-meals">
+    <header class="view-header">
+      <div>
+        <h2>Meal planner</h2>
+        <p class="muted">A one-day plan tuned to your diet and goal.</p>
+      </div>
+    </header>
+
+    <div class="meal-controls">
+      <div class="field-inline">
+        <label>Diet</label>
+        <select id="meal-diet">
+          <option value="vegan">Vegan</option>
+          <option value="vegetarian">Vegetarian</option>
+          <option value="non_vegetarian">Non-vegetarian</option>
+        </select>
+      </div>
+      <div class="field-inline">
+        <label>Goal</label>
+        <select id="meal-goal">
+          <option value="weight_loss">Weight loss</option>
+          <option value="weight_gain">Weight gain</option>
+          <option value="maintenance">Maintain</option>
+        </select>
+      </div>
+      <button class="btn-primary" id="generate-meal-plan">Generate plan</button>
+    </div>
+
+    <div id="meal-plan-output" class="meal-grid"></div>
+  </main>
+
+  <!-- ===== Progress view ===== -->
+  <main class="view" id="view-progress">
+    <header class="view-header">
+      <div>
+        <h2>Today's progress</h2>
+        <p class="muted">Log how much of today's plan you completed.</p>
+      </div>
+    </header>
+
+    <div class="progress-layout">
+      <div class="progress-card">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 140 140" class="ring">
+            <circle cx="70" cy="70" r="60" class="ring-track"/>
+            <circle cx="70" cy="70" r="60" class="ring-fill" id="ring-fill"/>
+          </svg>
+          <div class="ring-label">
+            <span id="ring-percent">0%</span>
+            <span class="ring-sub">complete</span>
+          </div>
+        </div>
+
+        <input type="range" min="0" max="100" value="0" id="progress-slider" />
+
+        <div class="checkbox-row">
+          <label class="checkbox"><input type="checkbox" id="workout-done" /> Workout completed</label>
+          <label class="checkbox"><input type="checkbox" id="meal-followed" /> Meal plan followed</label>
+        </div>
+
+        <textarea id="mood-note" placeholder="Optional note — how did today feel?"></textarea>
+
+        <button class="btn-primary btn-block" id="save-progress">Save today's log</button>
+        <p class="save-confirm" id="save-confirm"></p>
+      </div>
+
+      <div class="history-card">
+        <h3>Recent history</h3>
+        <ul id="history-list" class="history-list">
+          <li class="muted">No entries yet — log today's progress to start your streak.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
